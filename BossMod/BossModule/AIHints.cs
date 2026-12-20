@@ -222,6 +222,10 @@ public sealed class AIHints
     // actions that we want to be executed, gathered from various sources (manual input, autorotation, planner, ai, modules, etc.)
     public ActionQueue ActionsToExecute = new();
 
+    // actions that must not be used right now, e.g. because a module needs the cooldown later; enforced by the UseAction hooks,
+    // so this also blocks presses from other plugins and manual input
+    public List<ActionID> ForbiddenActions = [];
+
     // buffs to be canceled asap
     public List<(uint statusId, ulong sourceId)> WantCancelStatus = [];
 
@@ -262,6 +266,7 @@ public sealed class AIHints
         MaxCastTime = float.MaxValue;
         WantCancelCast = false;
         ActionsToExecute.Clear();
+        ForbiddenActions.Clear();
         WantCancelStatus.Clear();
         WantClearTarget = false;
         WantClearFocusTarget = false;

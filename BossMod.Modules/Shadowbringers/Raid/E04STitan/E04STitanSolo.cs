@@ -626,6 +626,41 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
     private const float FrontOffset = 4; // toward Titan Maximum
     private const float SideOffset = 3; // just across the center line
 
+    // from replays (DRK and WAR pulls 2026-12-20): the player is entombed 10.1s after the Rock Throw cast ends,
+    // which is 132.3s after Orogenesis; the first Plate Fracture cast starts 3.2s after Rock Throw
+    private const float GaolAfterRockThrow = 10.1f;
+    private const float GaolAfterOrogenesis = 132.3f;
+    // when the holds are lifted, relative to the entombment: Living Shadow around the Plate Fracture cast start,
+    // Salted Earth once we are standing on the gaol spot
+    private const float ShadowLead = 7.5f;
+    private const float SaltLead = 4;
+    private const float ShadowCooldown = 120;
+    private const float SaltCooldown = 90;
+
+    private DateTime _orogenesisAt;
+    private DateTime _rockThrowAt;
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID == AID.Orogenesis && _orogenesisAt == default)
+            _orogenesisAt = WorldState.CurrentTime;
+        else if ((AID)spell.Action.ID == AID.RockThrow && _rockThrowAt == default)
+            _rockThrowAt = WorldState.CurrentTime;
+    }
+
+    // estimated moment of the first entombment, once Titan has left
+    private DateTime GaolAt => _rockThrowAt != default ? _rockThrowAt.AddSeconds(GaolAfterRockThrow)
+        : _orogenesisAt != default ? _orogenesisAt.AddSeconds(GaolAfterOrogenesis) : default;
+
+    // hold the action if using it now would leave it on cooldown when we need it (release = gaol - lead)
+    private float HoldLeft(float lead, float cooldown)
+    {
+        if (GaolAt == default)
+            return 0;
+        var toRelease = (float)(GaolAt.AddSeconds(-lead) - WorldState.CurrentTime).TotalSeconds;
+        return toRelease > 0 && toRelease < cooldown + 1 ? toRelease : 0;
+    }
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (_done || _t.RockThrows != 1)
@@ -658,6 +693,16 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        // RotationSolver and the like spend Living Shadow/Salted Earth on cooldown, which leaves them a couple of seconds short for the gaol;
+        // forbidden actions are refused by the UseAction hook, whoever presses them
+        if (actor.Class == Class.DRK)
+        {
+            if (HoldLeft(ShadowLead, ShadowCooldown) > 0)
+                hints.ForbiddenActions.Add(ActionID.MakeSpell(DRK.AID.LivingShadow));
+            if (HoldLeft(SaltLead, SaltCooldown) > 0)
+                hints.ForbiddenActions.Add(ActionID.MakeSpell(DRK.AID.SaltedEarth));
+        }
+
         if (!Active || Spot() is not WPos spot)
             return;
         hints.GoalZones.Add(AIHints.GoalProximity(spot, 40, E04STitan.GoalWeight));
@@ -669,14 +714,19 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
         // Living Shadow as soon as the cast starts, Salted Earth at the spot where the gaol will lock us
         SoloPlan.UseDRK(hints, actor, DRK.AID.LivingShadow, ActionQueue.Priority.VeryHigh, left);
         var shadowOut = SoloPlan.ReadyIn(WorldState, DRK.AID.LivingShadow) > 30;
-        if (shadowOut && ((actor.Position - spot).LengthSq() <= 4 || left <= 3))
+        if (shadowOut && HoldLeft(SaltLead, SaltCooldown) <= 0 && ((actor.Position - spot).LengthSq() <= 4 || left <= 3))
             SoloPlan.UseDRK(hints, actor, DRK.AID.SaltedEarth, ActionQueue.Priority.VeryHigh - 10, left);
     }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
-        if (actor.Class == Class.DRK && _t.TitanLeft)
-            hints.Add("HOLD Living Shadow + Salted Earth for the first gaol");
+        if (actor.Class == Class.DRK)
+        {
+            var ls = HoldLeft(ShadowLead, ShadowCooldown);
+            var se = HoldLeft(SaltLead, SaltCooldown);
+            if (ls > 0 || se > 0)
+                hints.Add($"Holding for the gaol: Living Shadow {(ls > 0 ? $"{ls:f0}s" : "free")}, Salted Earth {(se > 0 ? $"{se:f0}s" : "free")}", false);
+        }
         if (actor.Class == Class.DRK && _t.RockThrows == 1 && !_done)
         {
             var ls = SoloPlan.ReadyIn(WorldState, DRK.AID.LivingShadow);
