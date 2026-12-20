@@ -33,11 +33,14 @@ class E04STitanStates : StateMachineBuilder
             .ActivateOnEnter<PlateFracture>()
             .ActivateOnEnter<RockThrow>()
             .ActivateOnEnter<GraniteGaol>()
-            // solo plan (activated after FaultZoneKnockback, which SoloFormPositioning reads)
+            // solo plan (order matters: SoloFormPositioning reads FaultZoneKnockback, the job plans read SoloTimeline)
             .ActivateOnEnter<SoloKnockbackPlan>()
             .ActivateOnEnter<SoloFormPositioning>()
             .ActivateOnEnter<SoloCrumblingDown>()
+            .ActivateOnEnter<SoloTimeline>()
             .ActivateOnEnter<SoloWarriorMitigation>()
+            .ActivateOnEnter<SoloDarkKnightMitigation>()
+            .ActivateOnEnter<SoloFirstGaol>()
             .Raw.Update = () => module.BossMaximum()?.IsDead == true;
     }
 }
@@ -63,6 +66,13 @@ public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new Ar
     public const float GoalWeight = 10;
 
     public Actor? BossMaximum() => Enemies(OID.BossMaximum).FirstOrDefault();
+
+    protected override void CalculateModuleAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // final phase: both Titans are up, attack the small one
+        if (PrimaryActor.IsTargetable && BossMaximum() is { IsTargetable: true })
+            hints.SetPriority(PrimaryActor, 1);
+    }
 
     protected override void DrawEnemies(int pcSlot, Actor pc)
     {

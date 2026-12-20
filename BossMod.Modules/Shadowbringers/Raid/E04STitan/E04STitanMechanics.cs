@@ -219,4 +219,5 @@ class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.Plat
 }
 
 class RockThrow(BossModule module) : Components.CastHint(module, AID.RockThrow, "Granite Gaol next: check Titan's HP");
-class GraniteGaol(BossModule module) : Components.Adds(module, (uint)OID.GraniteGaol);
+// Keep Titan Maximum targeted: Living Shadow's area attacks clip the gaol (DRK.txt); targeting the gaol stops the shadow.
+class GraniteGaol(BossModule module) : Components.AddsPointless(module, (uint)OID.GraniteGaol);
