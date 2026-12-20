@@ -30,11 +30,21 @@ jobs:
           wget https://goatcorp.github.io/dalamud-distrib/latest.zip -O ${{ env.DALAMUD_HOME }}.zip
           unzip ${{ env.DALAMUD_HOME }}.zip -d ${{ env.DALAMUD_HOME }}
 
+      # Version: first three parts from Common.targets, last part 1000 + run number,
+      # so every build is newer than the last and Dalamud offers it as an update.
+      - name: Compute version
+        id: ver
+        run: |
+          base=$(grep -oP '(?<=<Version>)[0-9]+\.[0-9]+\.[0-9]+' Common.targets)
+          version="$base.$((1000 + GITHUB_RUN_NUMBER))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building $version"
+
       - name: Restore Project
         run: dotnet restore
 
       - name: Build Project
-        run: dotnet publish BossMod/BossMod.csproj -c Release
+        run: dotnet publish BossMod/BossMod.csproj -c Release -p:Version=${{ steps.ver.outputs.version }}
 
       - name: Unpack plugin zip
         run: |
@@ -44,6 +54,9 @@ jobs:
           mkdir -p out
           unzip -q "$zip_path" -d out/BossMod
           cp "$zip_path" out/latest.zip
+          built=$(python3 -c "import json;print(json.load(open('out/BossMod/BossMod.json', encoding='utf-8-sig'))['AssemblyVersion'])")
+          echo "Built manifest version: $built"
+          if [ "$built" != "${{ steps.ver.outputs.version }}" ]; then echo "version mismatch"; exit 1; fi
 
       # Unzip this artifact and add the folder that contains BossMod.dll under
       # Dalamud Settings > Experimental > Dev Plugin Locations.
@@ -64,5 +77,29 @@ jobs:
           gh release create e4s-latest out/latest.zip \
             --target "${{ github.sha }}" \
             --prerelease \
-            --title "Boss Mod + E4S (dev build)" \
-            --notes "Dev build of branch e4s-solo-warrior at ${{ github.sha }}. Custom repo URL: https://raw.githubusercontent.com/auditnode/ffxiv_bossmod/e4s-solo-warrior/repo.json"
+            --title "Boss Mod + E4S ${{ steps.ver.outputs.version }} (dev build)" \
+            --notes "Version ${{ steps.ver.outputs.version }}. Dev build of branch e4s-solo-warrior at ${{ github.sha }}. Custom repo URL: https://raw.githubusercontent.com/auditnode/ffxiv_bossmod/e4s-solo-warrior/repo.json"
+
+      # Only after the zip is live, so Dalamud never sees a version it can't download.
+      # Pushes made with GITHUB_TOKEN don't start another workflow run.
+      - name: Update repo.json version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin e4s-solo-warrior
+          git checkout -B e4s-solo-warrior origin/e4s-solo-warrior
+          python3 - <<'PY'
+          import json
+          v = "${{ steps.ver.outputs.version }}"
+          with open("repo.json", encoding="utf-8") as f:
+              data = json.load(f)
+          for p in data:
+              p["AssemblyVersion"] = v
+              p["TestingAssemblyVersion"] = v
+          with open("repo.json", "w", encoding="utf-8", newline="\n") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PY
+          git add repo.json
+          git commit -m "repo.json: ${{ steps.ver.outputs.version }} [skip ci]" || exit 0
+          git push origin e4s-solo-warrior
