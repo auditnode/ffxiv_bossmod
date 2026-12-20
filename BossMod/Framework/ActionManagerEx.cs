@@ -560,7 +560,7 @@ public sealed unsafe class ActionManagerEx(
         //Service.Log($"[AMEx] UA: {action} @ {targetId:X}: {extraParam} {mode} {comboRouteId}");
         action = NormalizeActionForQueue(action);
         var spellId = GetSpellIdForAction(action);
-        if (IsForbidden(action) || IsForbidden(ActionID.MakeSpell(spellId)))
+        if (IsForbidden(action) || IsForbidden(new(ActionType.Spell, spellId)))
             return false;
 
         var targetSystem = TargetSystem.Instance();
@@ -634,7 +634,7 @@ public sealed unsafe class ActionManagerEx(
 
     private bool UseActionLocationDetour(ActionManager* self, CSActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
-        if (IsForbidden(new((ActionType)actionType, actionId)) || IsForbidden(ActionID.MakeSpell(ActionManager.GetSpellIdForAction(actionType, actionId))))
+        if (IsForbidden(new((ActionType)actionType, actionId)) || IsForbidden(new(ActionType.Spell, ActionManager.GetSpellIdForAction(actionType, actionId))))
             return false;
         var targetSystem = TargetSystem.Instance();
         var player = GameObjectManager.Instance()->Objects.IndexSorted[0].Value;
