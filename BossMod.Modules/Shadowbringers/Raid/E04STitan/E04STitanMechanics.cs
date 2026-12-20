@@ -229,6 +229,9 @@ class EarthenFistOrder(BossModule module) : BossComponent(module)
 
 // 18y away from the center (Knockback sheet row 107, seen in replays)
 class DualEarthenFists(BossModule module) : Components.KnockbackFromCastTarget(module, AID.DualEarthenFistsKB, E04STitan.DualFistsDistance);
+// the punch itself: 10y circle at the knockback origin (100,90), Action sheet EffectRange 10; replays show it hitting
+// whenever the AI stood in the middle for the knockback
+class DualEarthenFistsPunch(BossModule module) : Components.StandardAOEs(module, AID.DualEarthenFists, new AOEShapeCircle(E04STitan.DualFistsPunchRadius));
 
 // Each punch removes a quadrant for good. Removed quadrants stay forbidden.
 class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.PlateFractureAOE, "Quadrant is breaking!")

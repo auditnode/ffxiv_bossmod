@@ -21,6 +21,7 @@ class SoloKnockbackPlan(BossModule module) : BossComponent(module)
     private DateTime _resolve;
     private WPos _origin;
     private float _distance;
+    private float _minOffset; // keep at least this far from the origin (Dual Earthen Fists punches it)
 
     public bool Pending => _resolve != default;
     public bool UseArmsLength => Count != 2;
@@ -30,10 +31,10 @@ class SoloKnockbackPlan(BossModule module) : BossComponent(module)
         switch ((AID)spell.Action.ID)
         {
             case AID.Geocrush:
-                Begin(spell.LocXZ, E04STitan.GeocrushDistance, Module.CastFinishAt(spell));
+                Begin(spell.LocXZ, E04STitan.GeocrushDistance, Module.CastFinishAt(spell), 0);
                 break;
             case AID.DualEarthenFists:
-                Begin(caster.Position, E04STitan.DualFistsDistance, Module.CastFinishAt(spell, 0.7f));
+                Begin(spell.LocXZ, E04STitan.DualFistsDistance, Module.CastFinishAt(spell, 0.7f), E04STitan.DualFistsPunchRadius + 1.5f);
                 break;
             case AID.DualEarthenFistsKB:
                 // the boss cast and the knockback cast start together: only refine the origin and timing
@@ -43,11 +44,12 @@ class SoloKnockbackPlan(BossModule module) : BossComponent(module)
         }
     }
 
-    private void Begin(WPos origin, float distance, DateTime resolve)
+    private void Begin(WPos origin, float distance, DateTime resolve, float minOffset)
     {
         ++Count;
         _origin = origin;
         _distance = distance;
+        _minOffset = minOffset;
         _resolve = resolve;
     }
 
@@ -110,8 +112,8 @@ class SoloKnockbackPlan(BossModule module) : BossComponent(module)
         var far = corners.MaxBy(p => (p - _origin).LengthSq());
         var dir = (far - _origin).Normalized();
         var room = (far - _origin).Length();
-        // leave 3y of margin past the push
-        var offset = Math.Clamp(room - _distance - 3, 0.5f, 3);
+        // leave 3y of margin past the push, but stay out of anything hitting the origin itself
+        var offset = Math.Clamp(room - _distance - 3, Math.Max(0.5f, _minOffset), Math.Max(3, _minOffset));
         return _origin + offset * dir;
     }
 
@@ -733,6 +735,16 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
             var se = SoloPlan.ReadyIn(WorldState, DRK.AID.SaltedEarth);
             if (ls > 8 || se > 10)
                 hints.Add($"Gaol check: Living Shadow ready in {ls:f0}s, Salted Earth in {se:f0}s, the gaol will likely hold!");
+        }
+        // manual step (RotationSolver's targeting can't be changed from here): its Auto (Big) mode keeps Titan Maximum targeted,
+        // Manual lets the shadow and Salted Earth work on the gaol; Living Dead for the Tectonic Uplift markers ends ~25s before
+        if (actor.Class == Class.DRK && GaolAt != default)
+        {
+            var toGaol = (float)(GaolAt - WorldState.CurrentTime).TotalSeconds;
+            if (toGaol is > 0 and < 24)
+                hints.Add($"Gaol in {toGaol:f0}s: switch RotationSolver targeting to MANUAL");
+            else if (toGaol is <= 0 and > -30 && actor.IsTargetable)
+                hints.Add("Out of the gaol: switch RotationSolver targeting back to AUTO", false);
         }
         if (Active)
             hints.Add(_side > 0 ? "First gaol: front-RIGHT near the center line, keep Titan Maximum targeted" : "First gaol: front-LEFT near the center line, keep Titan Maximum targeted", false);

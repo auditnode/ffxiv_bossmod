@@ -30,6 +30,7 @@ class E04STitanStates : StateMachineBuilder
             .ActivateOnEnter<EarthenFist>()
             .ActivateOnEnter<EarthenFistOrder>()
             .ActivateOnEnter<DualEarthenFists>()
+            .ActivateOnEnter<DualEarthenFistsPunch>()
             .ActivateOnEnter<PlateFracture>()
             .ActivateOnEnter<RockThrow>()
             .ActivateOnEnter<GraniteGaol>()
@@ -55,6 +56,7 @@ public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new Ar
     public const float GeocrushDistance = 20;
     public const float FaultZoneDistance = 15;
     public const float DualFistsDistance = 18;
+    public const float DualFistsPunchRadius = 10;
 
     // time from a marker icon to its hit; TITAN.txt gives ~6s for the Tectonic Uplift markers (5:24 -> 5:30)
     public const float MarkerResolveDelay = 6;
