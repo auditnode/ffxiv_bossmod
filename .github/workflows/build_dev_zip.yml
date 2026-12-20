@@ -1,0 +1,51 @@
+name: Build dev plugin zip
+
+on:
+  push:
+    branches:
+      - e4s-solo-warrior
+  workflow_dispatch:
+
+jobs:
+  Build:
+    runs-on: ubuntu-latest
+    env:
+        DALAMUD_HOME: /tmp/dalamud
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download Dalamud Latest
+        run: |
+          wget https://goatcorp.github.io/dalamud-distrib/latest.zip -O ${{ env.DALAMUD_HOME }}.zip
+          unzip ${{ env.DALAMUD_HOME }}.zip -d ${{ env.DALAMUD_HOME }}
+
+      - name: Restore Project
+        run: dotnet restore
+
+      - name: Build Project
+        run: dotnet publish BossMod/BossMod.csproj -c Release
+
+      - name: Unpack plugin zip
+        run: |
+          find BossMod/bin -name '*.zip'
+          zip_path=$(find BossMod/bin -name 'latest.zip' | head -1)
+          if [ -z "$zip_path" ]; then echo "latest.zip not found"; exit 1; fi
+          mkdir -p out
+          unzip -q "$zip_path" -d out/BossMod
+
+      # Unzip this artifact and add the folder that contains BossMod.dll under
+      # Dalamud Settings > Experimental > Dev Plugin Locations.
+      - name: Upload dev plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: BossMod-dev-${{ github.sha }}
+          path: out/BossMod
+          retention-days: 30
