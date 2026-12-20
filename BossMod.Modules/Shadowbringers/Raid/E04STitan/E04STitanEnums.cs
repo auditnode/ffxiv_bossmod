@@ -82,8 +82,8 @@ public enum AID : uint
     EarthenFistRL = 0x4130, // BossMaximum->self, 7.0s cast, right then left
     EarthenFistLL = 0x4131, // BossMaximum->self, 7.0s cast, left twice
     EarthenFistRR = 0x4132, // BossMaximum->self, 7.0s cast, right twice
-    EarthenFistHit1 = 0x43C9, // Helper->self, 1.0s cast, range 42 width 22 rect
-    EarthenFistHit2 = 0x43CA, // Helper->self, 1.0s cast, range 42 width 22 rect
+    EarthenFistHit1 = 0x43C9, // Helper->self, 0.7s cast, range 42 width 22 rect, always the east half (111,79); knockback 50y forward
+    EarthenFistHit2 = 0x43CA, // Helper->self, 0.7s cast, range 42 width 22 rect, always the west half (89,79); knockback 50y forward
     DualEarthenFists = 0x4135, // BossMaximum->self, 4.3s cast, visual
     DualEarthenFistsKB = 0x4136, // Helper->self, 5.0s cast, range 100 circle, knockback
     EarthenAnguish = 0x4137, // BossMaximum->player, no cast, untelegraphed tankbuster after the blue marker

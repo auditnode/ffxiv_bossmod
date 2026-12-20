@@ -50,10 +50,11 @@ public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new Ar
 {
     public const float ArenaHalfSize = 20;
 
-    // TODO: none of these distances are verified for savage; they are the normal-mode values.
+    // Knockback sheet rows seen in replays: Fault Zone row 90 = 15y, Dual Earthen Fists row 107 = 18y away from source.
+    // Geocrush is row 143 = 30y with a direction type (6) BossMod does not model; kept at the normal-mode 20 for now (Arm's Length covers it).
     public const float GeocrushDistance = 20;
     public const float FaultZoneDistance = 15;
-    public const float DualFistsDistance = 20;
+    public const float DualFistsDistance = 18;
 
     // time from a marker icon to its hit; TITAN.txt gives ~6s for the Tectonic Uplift markers (5:24 -> 5:30)
     public const float MarkerResolveDelay = 6;

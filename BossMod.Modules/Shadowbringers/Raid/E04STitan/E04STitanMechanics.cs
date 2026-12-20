@@ -149,7 +149,47 @@ class TectonicUplift(BossModule module) : Components.GenericAOEs(module, AID.Tec
             _raised.Clear();
     }
 }
-class EarthenFist(BossModule module) : Components.GroupedAOEs(module, [AID.EarthenFistHit1, AID.EarthenFistHit2], new AOEShapeRect(42, 11));
+// Each slam covers half of the arena (42x22 strip running south from y=79) and knocks whoever it hits 50y forward,
+// i.e. off the platform, so it has to be dodged. The helper casts are only 0.7s, so both slams are predicted from
+// Titan Maximum's 7s cast. From replays: 43C9 always hits the east half (x=111), 43CA the west half (x=89);
+// slams land 1.1s and 4.2s after the main cast ends.
+class EarthenFist(BossModule module) : Components.GenericAOEs(module, default, "GTFO from the fist!")
+{
+    private static readonly AOEShapeRect _shape = new(42, 11);
+    private static readonly WPos _east = new(111, 79);
+    private static readonly WPos _west = new(89, 79);
+    private readonly List<AOEInstance> _slams = [];
+
+    // only the next slam: after it lands, the AI crosses over (or stays) for the second one
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _slams.Take(1);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        (WPos first, WPos second)? sides = (AID)spell.Action.ID switch
+        {
+            AID.EarthenFistLR => (_east, _west),
+            AID.EarthenFistRL => (_west, _east),
+            AID.EarthenFistLL => (_east, _east),
+            AID.EarthenFistRR => (_west, _west),
+            _ => null
+        };
+        if (sides is var (first, second))
+        {
+            _slams.Clear();
+            _slams.Add(new(_shape, first, default, Module.CastFinishAt(spell, 1.1f)));
+            _slams.Add(new(_shape, second, default, Module.CastFinishAt(spell, 4.2f)));
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if ((AID)spell.Action.ID is AID.EarthenFistHit1 or AID.EarthenFistHit2 && _slams.Count > 0)
+        {
+            ++NumCasts;
+            _slams.RemoveAt(0);
+        }
+    }
+}
 
 class EarthenFistOrder(BossModule module) : BossComponent(module)
 {
@@ -162,14 +202,15 @@ class EarthenFistOrder(BossModule module) : BossComponent(module)
             hints.Add(_hint);
     }
 
+    // sides as seen facing Titan Maximum (north): east = right
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         var hint = (AID)spell.Action.ID switch
         {
-            AID.EarthenFistLR => "Earthen Fist: left, then right",
-            AID.EarthenFistRL => "Earthen Fist: right, then left",
-            AID.EarthenFistLL => "Earthen Fist: left twice, stay on the safe side",
-            AID.EarthenFistRR => "Earthen Fist: right twice, stay on the safe side",
+            AID.EarthenFistLR => "Earthen Fist: right (east) half, then left (west) half",
+            AID.EarthenFistRL => "Earthen Fist: left (west) half, then right (east) half",
+            AID.EarthenFistLL => "Earthen Fist: right (east) half twice, stay west",
+            AID.EarthenFistRR => "Earthen Fist: left (west) half twice, stay east",
             _ => null
         };
         if (hint != null)
@@ -186,7 +227,7 @@ class EarthenFistOrder(BossModule module) : BossComponent(module)
     }
 }
 
-// TODO: the savage knockback distance is not verified.
+// 18y away from the center (Knockback sheet row 107, seen in replays)
 class DualEarthenFists(BossModule module) : Components.KnockbackFromCastTarget(module, AID.DualEarthenFistsKB, E04STitan.DualFistsDistance);
 
 // Each punch removes a quadrant for good. Removed quadrants stay forbidden.
