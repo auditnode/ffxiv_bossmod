@@ -1,0 +1,208 @@
+﻿namespace BossMod.Shadowbringers.Raid.E04STitan;
+
+// Generic mechanics: what to avoid. Solo-specific positioning and cooldowns are in E04STitanSolo.cs.
+
+class VoiceOfTheLand(BossModule module) : Components.RaidwideCast(module, AID.VoiceOfTheLand);
+class EarthenFury(BossModule module) : Components.RaidwideCast(module, AID.EarthenFury);
+class EarthenFuryBleed(BossModule module) : Components.RaidwideCast(module, AID.EarthenFuryBleed, "Raidwide + bleed");
+class Tumult(BossModule module) : Components.RaidwideCast(module, AID.Tumult, "Raidwide x5");
+
+// solo: always on us, no tank swap
+class Stonecrusher(BossModule module) : Components.SingleTargetCast(module, AID.Stonecrusher, "Tankbuster x3");
+class Megalith(BossModule module) : Components.SingleTargetCast(module, AID.Megalith, "Shared tankbuster (solo: all on you)");
+
+class WeightOfTheLand(BossModule module) : Components.GroupedAOEs(module, [AID.WeightOfTheLandAOE, AID.WeightOfTheLandLong], new AOEShapeRect(10, 5));
+class EvilEarth(BossModule module) : Components.StandardAOEs(module, AID.EvilEarthAOE, new AOEShapeRect(10, 5), highlightImminent: true);
+
+class Explosion(BossModule module) : Components.StandardAOEs(module, AID.Explosion, new AOEShapeCircle(10), highlightImminent: true);
+class CobaltExplosion(BossModule module) : Components.StandardAOEs(module, AID.CobaltExplosion, new AOEShapeCircle(22));
+
+class CrumblingDown(BossModule module) : Components.ProximityAOEs(module, AID.CrumblingDownAOE, 20);
+
+class SeismicWave(BossModule module) : Components.GenericLineOfSightAOE(module, AID.SeismicWave, 100, false)
+{
+    private DateTime _activation;
+
+    private IEnumerable<Actor> IntactBoulders() => Module.Enemies(OID.MassiveBoulder).Where(b => !b.IsDeadOrDestroyed && b.ModelState.AnimState2 == 0);
+
+    private void Refresh()
+    {
+        var blockers = IntactBoulders().Select(b => (b.Position, 1.5f)).ToList();
+        if (blockers.Count == 0)
+        {
+            Modify(null, []);
+            return;
+        }
+        var activation = Module.PrimaryActor.CastInfo?.IsSpell(AID.SeismicWave) == true ? Module.CastFinishAt(Module.PrimaryActor.CastInfo) : _activation;
+        Modify(Module.PrimaryActor.Position, blockers, activation);
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if ((AID)spell.Action.ID == AID.CrumblingDownAOE)
+        {
+            _activation = WorldState.FutureTime(8);
+            Refresh();
+        }
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            Refresh();
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            NumCasts++;
+            _activation = default;
+            Modify(null, []);
+        }
+    }
+
+    public override void OnActorModelStateChange(Actor actor, byte modelState, byte animState1, byte animState2)
+    {
+        if (actor.OID == (uint)OID.MassiveBoulder)
+            Refresh();
+    }
+
+    public override void OnActorDestroyed(Actor actor)
+    {
+        if (actor.OID == (uint)OID.MassiveBoulder)
+            Refresh();
+    }
+}
+
+// TODO: the savage knockback distance is not verified; normal mode is 20.
+class Geocrush(BossModule module) : Components.KnockbackFromCastTarget(module, AID.Geocrush, E04STitan.GeocrushDistance);
+
+class Landslide(BossModule module) : Components.StandardAOEs(module, AID.LandslideAOE, new AOEShapeCross(40, 10));
+class SideLandslide(BossModule module) : Components.GroupedAOEs(module, [AID.LeftwardLandslide, AID.RightwardLandslide], new AOEShapeRect(21, 38.5f));
+
+class FaultLine(BossModule module) : Components.ChargeAOEs(module, AID.FaultLine, 4);
+class Magnitude50(BossModule module) : Components.StandardAOEs(module, AID.Magnitude50, new AOEShapeDonut(5, 60));
+
+// The wheels push. It has no cast bar in savage, so the lane is taken from Titan's position and facing
+// once Earthen Wheels goes off, and it is cleared when the push resolves.
+class FaultZoneKnockback(BossModule module) : Components.Knockback(module, AID.FaultZoneAOE)
+{
+    private DateTime _activation;
+
+    public bool Active => _activation != default;
+    public WPos LaneOrigin => Module.PrimaryActor.Position;
+    public WDir LaneDir => Module.PrimaryActor.Rotation.ToDirection();
+
+    public WPos NearestOnLane(WPos p)
+    {
+        var a = LaneOrigin - 40 * LaneDir;
+        var b = LaneOrigin + 40 * LaneDir;
+        var ab = b - a;
+        var t = Math.Clamp((p - a).Dot(ab) / ab.LengthSq(), 0, 1);
+        return a + t * ab;
+    }
+
+    public override IEnumerable<Source> Sources(int slot, Actor actor)
+    {
+        if (Active)
+            yield return new(NearestOnLane(actor.Position), E04STitan.FaultZoneDistance, _activation);
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        switch ((AID)spell.Action.ID)
+        {
+            case AID.EarthenWheels:
+                _activation = WorldState.FutureTime(7); // TODO: verify timing; markers resolve ~7s after the form change
+                break;
+            case AID.FaultZoneAOE:
+                _activation = default;
+                ++NumCasts;
+                break;
+        }
+    }
+
+    public override void Update()
+    {
+        // fallback if the push event is missed
+        if (Active && WorldState.CurrentTime > _activation.AddSeconds(4))
+            _activation = default;
+    }
+}
+
+// phase 2
+class TectonicUplift(BossModule module) : Components.StandardAOEs(module, AID.TectonicUpliftAOE, new AOEShapeRect(20, 10));
+class EarthenFist(BossModule module) : Components.GroupedAOEs(module, [AID.EarthenFistHit1, AID.EarthenFistHit2], new AOEShapeRect(42, 11));
+
+class EarthenFistOrder(BossModule module) : BossComponent(module)
+{
+    private Actor? _caster;
+    private string _hint = "";
+
+    public override void AddGlobalHints(GlobalHints hints)
+    {
+        if (_caster != null)
+            hints.Add(_hint);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        var hint = (AID)spell.Action.ID switch
+        {
+            AID.EarthenFistLR => "Earthen Fist: left, then right",
+            AID.EarthenFistRL => "Earthen Fist: right, then left",
+            AID.EarthenFistLL => "Earthen Fist: left twice, stay on the safe side",
+            AID.EarthenFistRR => "Earthen Fist: right twice, stay on the safe side",
+            _ => null
+        };
+        if (hint != null)
+        {
+            _caster = caster;
+            _hint = hint;
+        }
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (caster == _caster)
+            _caster = null;
+    }
+}
+
+// TODO: the savage knockback distance is not verified.
+class DualEarthenFists(BossModule module) : Components.KnockbackFromCastTarget(module, AID.DualEarthenFistsKB, E04STitan.DualFistsDistance);
+
+// Each punch removes a quadrant for good. Removed quadrants stay forbidden.
+class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.PlateFractureAOE, "Quadrant is breaking!")
+{
+    private static readonly AOEShapeRect _shape = new(20, 10);
+    private readonly List<AOEInstance> _pending = [];
+    private readonly List<AOEInstance> _broken = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _pending.Concat(_broken);
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _pending.Add(new(_shape, caster.Position, spell.Rotation, Module.CastFinishAt(spell)));
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+        {
+            ++NumCasts;
+            var i = _pending.FindIndex(a => (a.Origin - caster.Position).LengthSq() < 1);
+            if (i >= 0)
+            {
+                _broken.Add(_pending[i] with { Activation = default });
+                _pending.RemoveAt(i);
+            }
+        }
+    }
+
+}
+
+class RockThrow(BossModule module) : Components.CastHint(module, AID.RockThrow, "Granite Gaol next: check Titan's HP");
+class GraniteGaol(BossModule module) : Components.Adds(module, (uint)OID.GraniteGaol);

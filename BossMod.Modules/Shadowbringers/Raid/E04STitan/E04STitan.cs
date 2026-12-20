@@ -1,0 +1,68 @@
+﻿namespace BossMod.Shadowbringers.Raid.E04STitan;
+
+class E04STitanStates : StateMachineBuilder
+{
+    public E04STitanStates(E04STitan module) : base(module)
+    {
+        // One phase for the whole fight: Titan goes untargetable at the transition and Titan Maximum takes over,
+        // and the knockback counter has to carry over from Titan into the Titan Maximum part.
+        SimplePhase(0, id => SimpleState(id, 10000, "Enrage"), "Titan + Titan Maximum")
+            // generic mechanics
+            .ActivateOnEnter<VoiceOfTheLand>()
+            .ActivateOnEnter<EarthenFury>()
+            .ActivateOnEnter<EarthenFuryBleed>()
+            .ActivateOnEnter<Tumult>()
+            .ActivateOnEnter<Stonecrusher>()
+            .ActivateOnEnter<Megalith>()
+            .ActivateOnEnter<WeightOfTheLand>()
+            .ActivateOnEnter<EvilEarth>()
+            .ActivateOnEnter<Explosion>()
+            .ActivateOnEnter<CobaltExplosion>()
+            .ActivateOnEnter<CrumblingDown>()
+            .ActivateOnEnter<SeismicWave>()
+            .ActivateOnEnter<Geocrush>()
+            .ActivateOnEnter<Landslide>()
+            .ActivateOnEnter<SideLandslide>()
+            .ActivateOnEnter<FaultLine>()
+            .ActivateOnEnter<FaultZoneKnockback>()
+            .ActivateOnEnter<Magnitude50>()
+            .ActivateOnEnter<TectonicUplift>()
+            .ActivateOnEnter<EarthenFist>()
+            .ActivateOnEnter<EarthenFistOrder>()
+            .ActivateOnEnter<DualEarthenFists>()
+            .ActivateOnEnter<PlateFracture>()
+            .ActivateOnEnter<RockThrow>()
+            .ActivateOnEnter<GraniteGaol>()
+            // solo plan (activated after FaultZoneKnockback, which SoloFormPositioning reads)
+            .ActivateOnEnter<SoloKnockbackPlan>()
+            .ActivateOnEnter<SoloFormPositioning>()
+            .ActivateOnEnter<SoloCrumblingDown>()
+            .ActivateOnEnter<SoloWarriorMitigation>()
+            .Raw.Update = () => module.BossMaximum()?.IsDead == true;
+    }
+}
+
+[ModuleInfo(GroupType = BossModuleInfo.GroupType.CFC, GroupID = 690, NameID = 8350)]
+public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new ArenaBoundsSquare(ArenaHalfSize))
+{
+    public const float ArenaHalfSize = 20;
+
+    // TODO: none of these distances are verified for savage; they are the normal-mode values.
+    public const float GeocrushDistance = 20;
+    public const float FaultZoneDistance = 15;
+    public const float DualFistsDistance = 20;
+
+    // time from a marker icon to its hit; TITAN.txt gives ~6s for the Tectonic Uplift markers (5:24 -> 5:30)
+    public const float MarkerResolveDelay = 6;
+
+    // weight of the "go to this spot" goal zones; high enough to beat staying in melee range
+    public const float GoalWeight = 10;
+
+    public Actor? BossMaximum() => Enemies(OID.BossMaximum).FirstOrDefault();
+
+    protected override void DrawEnemies(int pcSlot, Actor pc)
+    {
+        Arena.Actor(PrimaryActor, ArenaColor.Enemy);
+        Arena.Actors(Enemies(OID.BossMaximum), ArenaColor.Enemy);
+    }
+}
