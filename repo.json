@@ -1,26 +1,26 @@
 [
-{
-  "Author": "veyn (E4S fork: auditnode)",
-  "Name": "Boss Mod",
-  "InternalName": "BossMod",
-  "AssemblyVersion": "7.5.8.29",
-  "TestingAssemblyVersion": "7.5.8.29",
-  "Description": "Boss Mod build from the auditnode fork, branch e4s-solo-warrior: adds Eden's Gate: Sepulture (Savage) with a solo Warrior plan.",
-  "ApplicableVersion": "any",
-  "RepoUrl": "https://github.com/auditnode/ffxiv_bossmod",
-  "Tags": [
-    "raid",
-    "boss",
-    "mechanics"
-  ],
-  "DalamudApiLevel": 15,
-  "LoadPriority": 0,
-  "IconUrl": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/f4efcb5dc279d21ee16185d5a9f2d09a3a2bc58b/Data/icon.png",
-  "Punchline": "Don't fail at raid mechanics anymore",
-  "IsHide": "False",
-  "IsTestingExclusive": "False",
-  "DownloadLinkInstall": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip",
-  "DownloadLinkTesting": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip",
-  "DownloadLinkUpdate": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip"
-}
+  {
+    "Author": "veyn (E4S fork: auditnode)",
+    "Name": "Boss Mod",
+    "InternalName": "BossMod",
+    "AssemblyVersion": "7.5.8.1003",
+    "TestingAssemblyVersion": "7.5.8.1003",
+    "Description": "Boss Mod build from the auditnode fork, branch e4s-solo-warrior: adds Eden's Gate: Sepulture (Savage) with a solo Warrior plan.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/auditnode/ffxiv_bossmod",
+    "Tags": [
+      "raid",
+      "boss",
+      "mechanics"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadPriority": 0,
+    "IconUrl": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/f4efcb5dc279d21ee16185d5a9f2d09a3a2bc58b/Data/icon.png",
+    "Punchline": "Don't fail at raid mechanics anymore",
+    "IsHide": "False",
+    "IsTestingExclusive": "False",
+    "DownloadLinkInstall": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip",
+    "DownloadLinkTesting": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip"
+  }
 ]
