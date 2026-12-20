@@ -201,7 +201,6 @@ class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.Plat
             }
         }
     }
-
 }
 
 class RockThrow(BossModule module) : Components.CastHint(module, AID.RockThrow, "Granite Gaol next: check Titan's HP");

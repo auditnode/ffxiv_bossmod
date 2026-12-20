@@ -358,7 +358,7 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
         // Stonecrusher #1: take the first hit at full HP, then Holmgang for hits two and three, then Equilibrium
         if (_stonecrusherSets == 1 && now < _stonecrusherWindowEnd)
         {
-            if (_stonecrusherHits == 1 || _stonecrusherHits == 2)
+            if (_stonecrusherHits is 1 or 2)
                 SoloPlan.Use(hints, actor, WAR.AID.Holmgang, ActionQueue.Priority.VeryHigh, Left(_stonecrusherWindowEnd));
             else if (_stonecrusherHits < 0 && actor.HPMP.CurHP < actor.HPMP.MaxHP / 2)
                 SoloPlan.Use(hints, actor, WAR.AID.Equilibrium, ActionQueue.Priority.High, 5);
