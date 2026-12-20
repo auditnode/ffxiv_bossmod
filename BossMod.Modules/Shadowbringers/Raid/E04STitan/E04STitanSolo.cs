@@ -260,9 +260,13 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
     private DateTime _raidwideEnd;
     private DateTime _orangeEnd;
 
+    // Tectonic Uplift: let the first blue marker resolve, Holmgang shortly before the second set of markers
+    // detonates, then Equilibrium.
     private bool _uplift; // inside Tectonic Uplift
-    private readonly List<(IconID icon, DateTime at)> _upliftIcons = [];
-    private DateTime _tripleEnd;
+    private int _upliftSets; // marker sets seen since Tectonic Uplift started
+    private DateTime _lastUpliftIcon;
+    private DateTime _secondSetEnd; // estimated detonation of the second set
+    private DateTime _recoverEnd; // Equilibrium window after the second set
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -288,7 +292,9 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
                 break;
             case AID.TectonicUplift:
                 _uplift = true;
-                _upliftIcons.Clear();
+                _upliftSets = 0;
+                _lastUpliftIcon = default;
+                _secondSetEnd = default;
                 break;
         }
     }
@@ -310,6 +316,11 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
             case AID.WeightOfTheWorldAOE:
             case AID.WeightOfTheWorldAOE2:
                 _blueMarkerEnd = default;
+                SecondSetDetonated();
+                break;
+            case AID.PulseOfTheLand:
+            case AID.ForceOfTheLand:
+                SecondSetDetonated();
                 break;
             case AID.EarthenFury:
             case AID.EarthenFuryBleed:
@@ -338,12 +349,30 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
 
         if (_uplift && icon is IconID.WeightOfTheWorld or IconID.PulseOfTheLand or IconID.ForceOfTheLand)
         {
+            // markers more than 2s apart start a new set; the second set is the one that needs Holmgang
             var now = WorldState.CurrentTime;
-            _upliftIcons.RemoveAll(e => (now - e.at).TotalSeconds > 3);
-            _upliftIcons.Add((icon, now));
-            // second set: blue, yellow and orange land together
-            if (_upliftIcons.Select(e => e.icon).Distinct().Count() >= 3)
-                _tripleEnd = now.AddSeconds(E04STitan.MarkerResolveDelay);
+            if ((now - _lastUpliftIcon).TotalSeconds > 2 && ++_upliftSets == 2)
+                _secondSetEnd = now.AddSeconds(E04STitan.MarkerResolveDelay);
+            _lastUpliftIcon = now;
+        }
+    }
+
+    private void SecondSetDetonated()
+    {
+        // ignore the first set's hits; only close the window once the second set is about to land
+        if (_secondSetEnd == default || (_secondSetEnd - WorldState.CurrentTime).TotalSeconds > E04STitan.HolmgangLead)
+            return;
+        _secondSetEnd = default;
+        _recoverEnd = WorldState.FutureTime(8);
+    }
+
+    public override void Update()
+    {
+        // fallback if the detonation event is missed
+        if (_secondSetEnd != default && WorldState.CurrentTime > _secondSetEnd.AddSeconds(2))
+        {
+            _secondSetEnd = default;
+            _recoverEnd = WorldState.FutureTime(6);
         }
     }
 
@@ -385,12 +414,17 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
         if (_blueMarkerEnd != default && now < _blueMarkerEnd && Left(_blueMarkerEnd) <= 2.5f)
             SoloPlan.Use(hints, actor, WAR.AID.Bloodwhetting, ActionQueue.Priority.VeryHigh - 10, Left(_blueMarkerEnd));
 
-        // triple marker in Tectonic Uplift: Holmgang just before impact (it lasts 10s, so earlier is safe)
-        if (_tripleEnd != default && now < _tripleEnd)
-            SoloPlan.Use(hints, actor, WAR.AID.Holmgang, ActionQueue.Priority.VeryHigh, Left(_tripleEnd));
+        // second set of markers in Tectonic Uplift: Holmgang shortly before they detonate
+        var secondSetPending = _secondSetEnd != default;
+        if (secondSetPending && Left(_secondSetEnd) <= E04STitan.HolmgangLead)
+            SoloPlan.Use(hints, actor, WAR.AID.Holmgang, ActionQueue.Priority.VeryHigh, Left(_secondSetEnd) + 1);
 
-        // orange stack marker: Bloodwhetting
-        if (now < _orangeEnd && Left(_orangeEnd) <= 2.5f && _tripleEnd < now)
+        // then recover with Equilibrium
+        if (now < _recoverEnd)
+            SoloPlan.Use(hints, actor, WAR.AID.Equilibrium, ActionQueue.Priority.High + 50, Left(_recoverEnd));
+
+        // orange stack marker: Bloodwhetting (not for the second uplift set, Holmgang covers it)
+        if (now < _orangeEnd && Left(_orangeEnd) <= 2.5f && !secondSetPending)
             SoloPlan.Use(hints, actor, WAR.AID.Bloodwhetting, ActionQueue.Priority.High, Left(_orangeEnd));
 
         // Megalith: shared physical buster, all of it on us
@@ -420,8 +454,12 @@ class SoloWarriorMitigation(BossModule module) : BossComponent(module)
             hints.Add("Stonecrusher #2: Damnation + Rampart + Bloodwhetting", false);
         if (_blueMarkerEnd != default && now < _blueMarkerEnd)
             hints.Add("Blue marker: Bloodwhetting before it lands", false);
-        if (_tripleEnd != default && now < _tripleEnd)
-            hints.Add("Triple marker: Holmgang!");
+        if (_uplift && _upliftSets == 1 && _secondSetEnd == default)
+            hints.Add("Tectonic Uplift: stay on the lower platform, let the first blue marker resolve", false);
+        if (_secondSetEnd != default)
+            hints.Add((_secondSetEnd - now).TotalSeconds <= E04STitan.HolmgangLead ? "Second markers: Holmgang now!" : "Second markers: Holmgang shortly before they detonate");
+        if (now < _recoverEnd)
+            hints.Add("Recover: Equilibrium", false);
     }
 }
 

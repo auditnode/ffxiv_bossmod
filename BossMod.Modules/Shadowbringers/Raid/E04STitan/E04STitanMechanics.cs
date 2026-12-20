@@ -132,7 +132,23 @@ class FaultZoneKnockback(BossModule module) : Components.Knockback(module, AID.F
 }
 
 // phase 2
-class TectonicUplift(BossModule module) : Components.StandardAOEs(module, AID.TectonicUpliftAOE, new AOEShapeRect(20, 10));
+// Two diagonally opposite quadrants rise. Solo plan: stay on a lower quadrant, so the raised ones stay forbidden
+// until Earthen Fury brings the arena back to normal. TODO: verify the casts mark the raised (not the lower) quadrants.
+class TectonicUplift(BossModule module) : Components.GenericAOEs(module, AID.TectonicUpliftAOE, "Stay on the lower platform!")
+{
+    private static readonly AOEShapeRect _shape = new(20, 10);
+    private readonly List<AOEInstance> _raised = [];
+
+    public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _raised;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action == WatchedAction)
+            _raised.Add(new(_shape, caster.Position, spell.Rotation, Module.CastFinishAt(spell)));
+        else if ((AID)spell.Action.ID is AID.EarthenFury or AID.EarthenFuryBleed)
+            _raised.Clear();
+    }
+}
 class EarthenFist(BossModule module) : Components.GroupedAOEs(module, [AID.EarthenFistHit1, AID.EarthenFistHit2], new AOEShapeRect(42, 11));
 
 class EarthenFistOrder(BossModule module) : BossComponent(module)
@@ -192,7 +208,6 @@ class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.Plat
     {
         if (spell.Action == WatchedAction)
         {
-            ++NumCasts;
             var i = _pending.FindIndex(a => (a.Origin - caster.Position).LengthSq() < 1);
             if (i >= 0)
             {

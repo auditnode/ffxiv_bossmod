@@ -55,6 +55,10 @@ public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new Ar
     // time from a marker icon to its hit; TITAN.txt gives ~6s for the Tectonic Uplift markers (5:24 -> 5:30)
     public const float MarkerResolveDelay = 6;
 
+    // Holmgang for the second Tectonic Uplift marker set is pressed this many seconds before the estimated detonation;
+    // it lasts 10s, so a little early is safe, late is not
+    public const float HolmgangLead = 3;
+
     // weight of the "go to this spot" goal zones; high enough to beat staying in melee range
     public const float GoalWeight = 10;
 
