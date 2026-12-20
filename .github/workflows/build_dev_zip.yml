@@ -6,6 +6,9 @@ on:
       - e4s-solo-warrior
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   Build:
     runs-on: ubuntu-latest
@@ -40,6 +43,7 @@ jobs:
           if [ -z "$zip_path" ]; then echo "latest.zip not found"; exit 1; fi
           mkdir -p out
           unzip -q "$zip_path" -d out/BossMod
+          cp "$zip_path" out/latest.zip
 
       # Unzip this artifact and add the folder that contains BossMod.dll under
       # Dalamud Settings > Experimental > Dev Plugin Locations.
@@ -49,3 +53,16 @@ jobs:
           name: BossMod-dev-${{ github.sha }}
           path: out/BossMod
           retention-days: 30
+
+      # Rolling release used by repo.json (custom Dalamud repository):
+      # https://github.com/auditnode/ffxiv_bossmod/releases/download/e4s-latest/latest.zip
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete e4s-latest --yes --cleanup-tag || true
+          gh release create e4s-latest out/latest.zip \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Boss Mod + E4S (dev build)" \
+            --notes "Dev build of branch e4s-solo-warrior at ${{ github.sha }}. Custom repo URL: https://raw.githubusercontent.com/auditnode/ffxiv_bossmod/e4s-solo-warrior/repo.json"
