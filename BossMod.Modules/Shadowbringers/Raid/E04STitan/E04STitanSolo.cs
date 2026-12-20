@@ -753,6 +753,51 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
     }
 }
 
+// Earthen Fist + Weight of the Land: the tiles start their 4.7s cast as the first slam lands and go off 0.6s after the second,
+// so reacting slam by slam leaves ~3s to cross the arena and find a clear tile. Instead: wait beside the center line on the
+// side the next slam misses, on a row whose tile on the final side (the half the last slam misses) is clear, and step over.
+class SoloEarthenFist(BossModule module) : BossComponent(module)
+{
+    private readonly EarthenFist _fist = module.FindComponent<EarthenFist>()!;
+    private readonly WeightOfTheLand _weight = module.FindComponent<WeightOfTheLand>()!;
+
+    private const float MidlineOffset = 1.5f;
+    private const float TileSize = 10;
+
+    private bool TileFree(float x, float zStart) => !_weight.Casters.Any(c => MathF.Abs(c.Position.X - x) < 1 && MathF.Abs(c.Position.Z - zStart) < 1);
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var slams = _fist.Slams;
+        if (slams.Count == 0)
+            return;
+
+        var cx = Module.Center.X;
+        var waitSign = slams[0].Origin.X > cx ? -1 : 1; // +1 = east half
+        var finalSign = slams[^1].Origin.X > cx ? -1 : 1;
+        var finalTileX = cx + finalSign * TileSize / 2;
+        var waitTileX = cx + waitSign * TileSize / 2;
+
+        // tile rows start at z = 80, 90, 100, 110; before the tiles are known, wait at the middle (reaches any row in time)
+        var z = Module.Center.Z;
+        if (_weight.Casters.Count > 0)
+        {
+            var top = Module.Center.Z - E04STitan.ArenaHalfSize;
+            var rows = Enumerable.Range(0, 4).Select(i => top + i * TileSize);
+            var good = rows.Where(r => TileFree(finalTileX, r)).ToList();
+            var best = good.Where(r => TileFree(waitTileX, r)).DefaultIfEmpty(float.NaN).MinBy(r => MathF.Abs(r + TileSize / 2 - actor.Position.Z));
+            if (float.IsNaN(best) && good.Count > 0)
+                best = good.MinBy(r => MathF.Abs(r + TileSize / 2 - actor.Position.Z));
+            if (!float.IsNaN(best))
+                z = best + TileSize / 2;
+        }
+
+        var dest = waitSign == finalSign ? new WPos(finalTileX, z) : new WPos(cx + waitSign * MidlineOffset, z);
+        hints.GoalZones.Add(AIHints.GoalProximity(dest, 40, E04STitan.GoalWeight));
+        hints.GoalZones.Add(AIHints.GoalSingleTarget(dest, 1, E04STitan.GoalWeight));
+    }
+}
+
 static class SoloPlan
 {
     public static float ReadyIn<AID>(WorldState ws, AID aid) where AID : Enum

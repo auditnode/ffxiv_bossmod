@@ -38,6 +38,7 @@ class E04STitanStates : StateMachineBuilder
             .ActivateOnEnter<SoloKnockbackPlan>()
             .ActivateOnEnter<SoloFormPositioning>()
             .ActivateOnEnter<SoloCrumblingDown>()
+            .ActivateOnEnter<SoloEarthenFist>()
             .ActivateOnEnter<SoloTimeline>()
             .ActivateOnEnter<SoloWarriorMitigation>()
             .ActivateOnEnter<SoloDarkKnightMitigation>()

@@ -159,6 +159,7 @@ class EarthenFist(BossModule module) : Components.GenericAOEs(module, default, "
     private static readonly WPos _east = new(111, 79);
     private static readonly WPos _west = new(89, 79);
     private readonly List<AOEInstance> _slams = [];
+    public IReadOnlyList<AOEInstance> Slams => _slams;
 
     // only the next slam: after it lands, the AI crosses over (or stays) for the second one
     public override IEnumerable<AOEInstance> ActiveAOEs(int slot, Actor actor) => _slams.Take(1);
