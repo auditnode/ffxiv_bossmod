@@ -760,11 +760,13 @@ class SoloEarthenFist(BossModule module) : BossComponent(module)
 {
     private readonly EarthenFist _fist = module.FindComponent<EarthenFist>()!;
     private readonly WeightOfTheLand _weight = module.FindComponent<WeightOfTheLand>()!;
+    private readonly EvilEarth _evil = module.FindComponent<EvilEarth>()!; // the second Earthen Fist comes with Evil Earth tiles
 
     private const float MidlineOffset = 1.5f;
     private const float TileSize = 10;
 
-    private bool TileFree(float x, float zStart) => !_weight.Casters.Any(c => MathF.Abs(c.Position.X - x) < 1 && MathF.Abs(c.Position.Z - zStart) < 1);
+    private IEnumerable<Actor> TileCasters => _weight.Casters.Concat(_evil.Casters);
+    private bool TileFree(float x, float zStart) => !TileCasters.Any(c => MathF.Abs(c.Position.X - x) < 1 && MathF.Abs(c.Position.Z - zStart) < 1);
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
@@ -780,7 +782,7 @@ class SoloEarthenFist(BossModule module) : BossComponent(module)
 
         // tile rows start at z = 80, 90, 100, 110; before the tiles are known, wait at the middle (reaches any row in time)
         var z = Module.Center.Z;
-        if (_weight.Casters.Count > 0)
+        if (TileCasters.Any())
         {
             var top = Module.Center.Z - E04STitan.ArenaHalfSize;
             var rows = Enumerable.Range(0, 4).Select(i => top + i * TileSize);

@@ -247,6 +247,10 @@ class PlateFracture(BossModule module) : Components.GenericAOEs(module, AID.Plat
     {
         if (spell.Action == WatchedAction)
             _pending.Add(new(_shape, caster.Position, spell.Rotation, Module.CastFinishAt(spell)));
+        // the floor is rebuilt ~3s before Tumult (director update in replays); without this the AI keeps
+        // treating three quadrants as holes and has nowhere safe for the second Earthen Fist
+        else if ((AID)spell.Action.ID == AID.Tumult)
+            _broken.Clear();
     }
 
     public override void OnCastFinished(Actor caster, ActorCastInfo spell)
