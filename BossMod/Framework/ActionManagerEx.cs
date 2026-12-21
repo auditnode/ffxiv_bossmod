@@ -77,6 +77,7 @@ public sealed unsafe class ActionManagerEx(
     private readonly ActionQueue _recommendationQueue = new();
 
     private DateTime _nextAllowedExecuteCommand;
+    private DateTime _nextForbiddenLog;
 
 #nullable disable
     private HookAddress<ActionManager.Delegates.Update> _updateHook;
@@ -148,6 +149,7 @@ public sealed unsafe class ActionManagerEx(
 
         _oocActionsTweak.FillActions(player, hints);
         suggestions.Update(slotCombos.WantedPresets(), _animLockTweak.DelayEstimate, movement.IsMoving()); // regardless of whether autorotation is enabled
+        hints.ActionsToExecute.Entries.RemoveAll(e => IsForbidden(e.Action));
         AutoQueue = hints.ActionsToExecute.FindBest(ws, player, ws.Client.Cooldowns, EffectiveAnimationLock, hints, _animLockTweak.DelayEstimate, _dismountTweak.AutoDismountEnabled);
         if (AutoQueue.Delay > 0)
             AutoQueue = default;
@@ -558,6 +560,8 @@ public sealed unsafe class ActionManagerEx(
         //Service.Log($"[AMEx] UA: {action} @ {targetId:X}: {extraParam} {mode} {comboRouteId}");
         action = NormalizeActionForQueue(action);
         var spellId = GetSpellIdForAction(action);
+        if (IsForbidden(action) || IsForbidden(new(ActionType.Spell, spellId)))
+            return false;
 
         var targetSystem = TargetSystem.Instance();
 
@@ -602,6 +606,19 @@ public sealed unsafe class ActionManagerEx(
         return res;
     }
 
+    // a module asked for this action to be held (see AIHints.ForbiddenActions); refusing it here also stops other plugins and manual presses
+    private bool IsForbidden(ActionID action)
+    {
+        if (!action || !hints.ForbiddenActions.Contains(action))
+            return false;
+        if (ws.CurrentTime >= _nextForbiddenLog)
+        {
+            Service.Log($"[AMEx] Refusing {action}: held by the active module");
+            _nextForbiddenLog = ws.CurrentTime.AddSeconds(5);
+        }
+        return true;
+    }
+
     private ulong AutotargetNative()
     {
         var targetSystem = TargetSystem.Instance();
@@ -617,6 +634,8 @@ public sealed unsafe class ActionManagerEx(
 
     private bool UseActionLocationDetour(ActionManager* self, CSActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
+        if (IsForbidden(new((ActionType)actionType, actionId)) || IsForbidden(new(ActionType.Spell, ActionManager.GetSpellIdForAction(actionType, actionId))))
+            return false;
         var targetSystem = TargetSystem.Instance();
         var player = GameObjectManager.Instance()->Objects.IndexSorted[0].Value;
         var prevSeq = _inst->LastUsedActionSequence;
