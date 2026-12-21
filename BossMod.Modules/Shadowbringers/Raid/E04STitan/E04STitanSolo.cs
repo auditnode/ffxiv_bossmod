@@ -634,6 +634,7 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
     private const float GaolAfterOrogenesis = 132.3f;
     // when the holds are lifted, relative to the entombment: Living Shadow around the Plate Fracture cast start,
     // Salted Earth once we are standing on the gaol spot
+    private const uint MpSpendThreshold = 9000;
     private const float ShadowLead = 7.5f;
     private const float SaltLead = 4;
     private const float ShadowCooldown = 120;
@@ -700,7 +701,13 @@ class SoloFirstGaol(BossModule module) : BossComponent(module)
         if (actor.Class == Class.DRK)
         {
             if (HoldLeft(ShadowLead, ShadowCooldown) > 0)
+            {
                 hints.ForbiddenActions.Add(ActionID.MakeSpell(DRK.AID.LivingShadow));
+                // RotationSolver pools MP for Edge of Shadow alongside Living Shadow; while we hold the shadow, spend near-capped MP
+                // instead of wasting regen, still leaving 6,000 for The Blackest Night
+                if (actor.HPMP.CurMP >= MpSpendThreshold && WorldState.Actors.Find(actor.TargetID) is Actor target && target.Type == ActorType.Enemy && !target.IsAlly)
+                    hints.ActionsToExecute.Push(ActionID.MakeSpell(DRK.AID.EdgeOfShadow), target, ActionQueue.Priority.Low);
+            }
             if (HoldLeft(SaltLead, SaltCooldown) > 0)
                 hints.ForbiddenActions.Add(ActionID.MakeSpell(DRK.AID.SaltedEarth));
         }

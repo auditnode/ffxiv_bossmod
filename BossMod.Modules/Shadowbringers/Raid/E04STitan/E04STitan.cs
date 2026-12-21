@@ -53,8 +53,8 @@ public class E04STitan(ModuleInit init) : BossModule(init, new(100, 100), new Ar
     public const float ArenaHalfSize = 20;
 
     // Knockback sheet rows seen in replays: Fault Zone row 90 = 15y, Dual Earthen Fists row 107 = 18y away from source.
-    // Geocrush is row 143 = 30y with a direction type (6) BossMod does not model; kept at the normal-mode 20 for now (Arm's Length covers it).
-    public const float GeocrushDistance = 20;
+    // Geocrush: knockback row 143, 30y away from the cast location (a tile beside the player, not Titan); replays measure exactly 30.0y
+    public const float GeocrushDistance = 30;
     public const float FaultZoneDistance = 15;
     public const float DualFistsDistance = 18;
     public const float DualFistsPunchRadius = 10;
